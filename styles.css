@@ -198,6 +198,13 @@ input[aria-invalid="true"] { border-color: var(--c-error); background: var(--c-e
 .payment__options .choice { display: flex; align-items: center; margin: 0; }
 .choice__logo { flex: 0 0 auto; display: block; height: 22px; width: 22px; margin-left: 12px; }
 .choice__logo--paypal { width: 78px; }
+.choice__logo--sepa { width: 59px; }
+@media (max-width: 359px) {
+  .choice__logo { height: 18px; width: 18px; margin-left: 8px; }
+  .choice__logo--paypal { width: 64px; }
+  .choice__logo--sepa { width: 48px; }
+  .payment__options .choice { padding-left: 12px; padding-right: 12px; }
+}
 .secure-note { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--c-muted); margin: 8px 0 0; }
 .secure-note img { display: inline-block; }
 .payment__panel { margin-top: 16px; padding: 16px; background: var(--c-surface); border-radius: var(--radius-sm); }
