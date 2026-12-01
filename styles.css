@@ -194,6 +194,12 @@ input[aria-invalid="true"] { border-color: var(--c-error); background: var(--c-e
 }
 .payment__options .choice:has(input:checked) { border-color: var(--c-primary-dark); background: #f3f9ef; }
 .payment.is-invalid .payment__options .choice { border-color: var(--c-error); }
+.choice__text { flex: 1 1 auto; min-width: 0; }
+.payment__options .choice { display: flex; align-items: center; margin: 0; }
+.choice__logo { flex: 0 0 auto; display: block; height: 22px; width: 22px; margin-left: 12px; }
+.choice__logo--paypal { width: 78px; }
+.secure-note { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--c-muted); margin: 8px 0 0; }
+.secure-note img { display: inline-block; }
 .payment__panel { margin-top: 16px; padding: 16px; background: var(--c-surface); border-radius: var(--radius-sm); }
 .payment__panel .field:last-child { margin-bottom: 0; }
 .paypal-box { margin-top: 4px; }

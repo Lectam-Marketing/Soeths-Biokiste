@@ -169,17 +169,22 @@
           <div class="payment__options">
             <label class="choice">
               <input type="radio" name="zahlungsart" value="paypal" required>
-              <span>PayPal</span>
+              <span class="choice__text">PayPal</span>
+              <img class="choice__logo choice__logo--paypal" src="assets/payment/paypal.svg" width="78" height="22" alt="PayPal">
             </label>
             <label class="choice">
               <input type="radio" name="zahlungsart" value="sepa">
-              <span>SEPA-Lastschrift</span>
+              <span class="choice__text">SEPA-Lastschrift</span>
+              <!-- Neutrales Icon: Das bekannte "SEPA-Lastschrift"-Logo ist eine geschützte Marke des HDE für das girocard-Verfahren an der Kasse, nicht für Online-Lastschrift. -->
+              <img class="choice__logo" src="assets/payment/lastschrift.svg" width="24" height="24" alt="SEPA-Lastschrift">
             </label>
             <label class="choice">
               <input type="radio" name="zahlungsart" value="rechnung">
-              <span>Rechnung</span>
+              <span class="choice__text">Rechnung</span>
+              <img class="choice__logo" src="assets/payment/rechnung.svg" width="24" height="24" alt="Rechnung">
             </label>
           </div>
+          <p class="secure-note"><img src="assets/payment/schloss.svg" width="14" height="14" alt="" aria-hidden="true"> Sichere Zahlung, verschlüsselte Übertragung</p>
           <p class="field-error" id="zahlungsart-error" data-error-for="zahlungsart" aria-live="polite"></p>
 
           <div class="payment__panel" data-payment-panel="paypal" hidden>
