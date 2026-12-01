@@ -11,6 +11,7 @@ Arbeitsanweisung für Claude. Ursprüngliches Briefing (Phase 1) plus Phase 2 un
 - Nach Kistenwahl scrollt die Seite automatisch zum Formular.
 - Cookie-Banner: „Cookies akzeptieren“ als Hauptbutton, „Ablehnen“ dezent grau, aber gleich hoch und lesbar. Nicht weiter abschwächen (TDDDG/DSGVO).
 - Bilder: vorläufig von soeths-biokiste.de, Mixkiste-Foto kommt noch vom Kunden. Bilder mit `?v=N` im `src` versionieren, wenn sie ausgetauscht werden.
+- **Cache:** CSS und JS sind in `index.html` und `danke.html` mit `?v=JJJJMMTT…` eingebunden. Bei jeder Änderung an `styles.css`, `main.js` oder `liefergebiet.js` die Versionsnummer in beiden HTML-Dateien hochzählen, sonst sehen Besucher bis zu 1 Stunde altes CSS/JS zu neuem HTML.
 
 ## Kunde
 - **Name:** Söth's Biokiste (Schreibweise genau so)
