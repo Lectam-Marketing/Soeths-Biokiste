@@ -163,3 +163,5 @@ Die Webhook-URL lautet nach dem Deploy `https://soeths-biokiste.netlify.app/.net
 - `paypal-webhook.js` antwortet bei vorübergehenden Fehlern (PayPal oder Make nicht erreichbar) mit 500, damit PayPal es später erneut sendet. Ungültige Signaturen werden mit 200 verworfen.
 - PLZ-Liste in `liefergebiet.js`. **Leere Liste = Prüfung aus**, sonst könnte niemand bestellen.
 - Korrekte Webhook-URL: `https://soeths-biokiste-fv5r.netlify.app/.netlify/functions/paypal-webhook` (nach Domain-Umzug entsprechend die neue Domain).
+- Sandbox-Plan angelegt am 01.12.2026: `PAYPAL_PLAN_ID = P-0XJ90129X4754690TNMHLIFQ` (Plan-IDs sind nicht geheim). Für live muss mit Live-Zugangsdaten ein eigener Plan angelegt werden.
+- Setup ohne Node.js: `bash scripts/paypal-setup.sh` (liest die `.env`, braucht nur curl).
