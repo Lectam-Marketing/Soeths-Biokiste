@@ -165,6 +165,7 @@
 
   // Preise aus der Konstante ins HTML schreiben
   document.querySelectorAll('[data-preis]').forEach(function (el) { el.textContent = euro(PREIS_PRO_KISTE); });
+  document.querySelectorAll('[data-bezahlt]').forEach(function (el) { el.textContent = String(BEZAHLTE_KISTEN); });
 
   /* ---------- IBAN ---------- */
   var IBAN_LAENGEN = {
@@ -329,6 +330,9 @@
   }
 
   function zeigePanel(art) {
+    form.querySelectorAll('[data-pay-card]').forEach(function (k) {
+      k.classList.toggle('is-selected', k.getAttribute('data-pay-card') === art);
+    });
     form.querySelectorAll('[data-payment-panel]').forEach(function (p) {
       var aktiv = p.getAttribute('data-payment-panel') === art;
       p.hidden = !aktiv;
@@ -358,7 +362,7 @@
 
   /* ---------- Absenden ---------- */
   var submitBtn = document.getElementById('submit-btn');
-  var hintLieferung = document.getElementById('hint-lieferung');
+  var orderHint = document.getElementById('order-hint');
   var formError = document.getElementById('form-error');
   var sendet = false;
   var BTN_TEXT = submitBtn.textContent;
@@ -476,8 +480,8 @@
     if (form.elements.website.value) { location.href = 'danke.html'; return; }
     if (!formularOk()) return;
 
-    // PayPal läuft über den PayPal-Button, nicht über diesen Button (z. B. Enter-Taste)
-    if (zahlungsart() === 'paypal') { zeigeFormFehler('Bitte schließ die Bestellung über den PayPal-Button ab.'); return; }
+    // PayPal: derselbe Button öffnet direkt PayPal
+    if (zahlungsart() === 'paypal') { startePayPal(); return; }
 
     sendet = true;
     submitBtn.disabled = true;
@@ -498,21 +502,41 @@
   });
 
   /* ---------- PayPal (JavaScript SDK v6, Abo) ---------- */
-  var ppBox = document.getElementById('paypal-box');
-  var ppButton = document.getElementById('paypal-button');
-  var ppStatus = document.getElementById('paypal-status');
+  // Kein eigener PayPal-Button: Bei PayPal startet der grüne Button "Zahlungspflichtig bestellen"
+  // direkt die PayPal-Sitzung. session.start() muss im Klick selbst passieren (nicht abwarten),
+  // sonst blockt der Browser das PayPal-Fenster.
   var pp = { status: 'aus', session: null, laden: null, offen: null };
 
-  function ppMeldung(text) { if (ppStatus) { ppStatus.textContent = text; ppStatus.hidden = !text; } }
+  // Zustand des einen Buttons, solange PayPal gewählt ist
+  function ppButtonZustand(zustand) {
+    if (zahlungsart() !== 'paypal' && zustand !== 'speichern') return;
+    var texte = { laden: 'PayPal wird geladen …', speichern: 'Deine Bestellung wird gespeichert …', fehler: 'PayPal gerade nicht verfügbar' };
+    submitBtn.disabled = zustand !== 'bereit';
+    submitBtn.textContent = texte[zustand] || BTN_TEXT;
+  }
 
-  // Absenden-Button oder PayPal-Button zeigen
+  // Hinweis direkt über dem Button, Beträge aus den Konstanten
+  function setzeHinweis(art) {
+    if (!orderHint) return;
+    if (art === 'paypal') {
+      orderHint.textContent = 'Nach dem Klick geht es direkt zu PayPal. Die erste Zahlung über ' + euro(PREIS_PRO_KISTE) +
+        ' erfolgt heute, danach wöchentlich, insgesamt ' + BEZAHLTE_KISTEN + ' Zahlungen.';
+    } else {
+      orderHint.textContent = 'Abgerechnet wird jede Kiste erst bei Lieferung, ' + euro(PREIS_PRO_KISTE) + ' pro Kiste.';
+    }
+  }
+
   function zeigeAbsenden(art) {
-    var istPayPal = art === 'paypal';
-    submitBtn.hidden = istPayPal;
-    if (hintLieferung) hintLieferung.hidden = istPayPal;
-    if (ppBox) ppBox.hidden = !istPayPal;
+    setzeHinweis(art);
     zeigeFormFehler('');
-    if (istPayPal) ladePayPal();
+    if (sendet) return;
+    if (art === 'paypal') {
+      ladePayPal();
+      ppButtonZustand(pp.status === 'bereit' ? 'bereit' : (pp.status === 'fehler' ? 'fehler' : 'laden'));
+    } else {
+      submitBtn.disabled = false;
+      submitBtn.textContent = BTN_TEXT;
+    }
   }
 
   function ladeSkript(src) {
@@ -526,7 +550,7 @@
 
   function ladePayPal() {
     if (pp.laden) return pp.laden;
-    ppMeldung('PayPal wird geladen …');
+    pp.status = 'laden';
     pp.laden = fetch(CONFIG_URL)
       .then(function (r) { return r.json(); })
       .then(function (cfg) {
@@ -543,14 +567,14 @@
             onApprove: ppGenehmigt,
             onCancel: function () {
               pp.offen = null;
-              ppMeldung('');
+              ppButtonZustand('bereit');
               zeigeFormFehler('Du hast PayPal abgebrochen. Deine Angaben sind noch da, du kannst es einfach noch einmal versuchen.');
             },
             onError: function (err) {
               if (window.console) console.error('PayPal-Fehler', err && err.code);
               var serverFehler = pp.offen && pp.offen.fehlerBody;
               pp.offen = null;
-              ppMeldung('');
+              ppButtonZustand('bereit');
               if (serverFehler) {
                 zeigeServerFehler(serverFehler);
                 zeigeFormFehler(serverFehler.message || 'Bitte prüf die markierten Felder.');
@@ -560,48 +584,42 @@
             }
           });
           pp.status = 'bereit';
-          ppButton.hidden = false;
-          ppMeldung('');
+          ppButtonZustand('bereit');
         });
       })
       .catch(function (err) {
         if (window.console) console.error('PayPal nicht verfügbar:', err && err.message);
         pp.status = 'fehler';
         pp.laden = null; // beim nächsten Auswählen neu versuchen
-        ppMeldung('PayPal ist gerade nicht verfügbar. Bitte wähl SEPA-Lastschrift oder Rechnung.');
+        ppButtonZustand('fehler');
+        if (zahlungsart() === 'paypal') zeigeFormFehler('PayPal ist gerade nicht verfügbar. Bitte wähl SEPA-Lastschrift oder Rechnung.');
       });
     return pp.laden;
   }
 
-  // Klick auf den PayPal-Button: erst Formular prüfen, dann Abo anlegen und PayPal öffnen.
-  // session.start() muss direkt im Klick passieren (nicht abwarten), sonst blockt der Browser das Fenster.
-  if (ppButton) {
-    ppButton.addEventListener('click', function () {
-      zeigeFormFehler('');
-      if (pp.status !== 'bereit' || pp.offen || sendet) return;
-      if (form.elements.website.value) { location.href = 'danke.html'; return; }
-      if (!formularOk()) return;
+  // Aufruf aus dem Klick auf "Zahlungspflichtig bestellen" (Formular ist schon geprüft)
+  function startePayPal() {
+    if (pp.status !== 'bereit' || !pp.session || pp.offen) return;
 
-      var daten = sammleDaten(uuid());
-      var vorgang = { daten: daten, bestellnummer: '', fehlerBody: null };
-      pp.offen = vorgang;
+    var daten = sammleDaten(uuid());
+    var vorgang = { daten: daten, bestellnummer: '', fehlerBody: null };
+    pp.offen = vorgang;
 
-      var aboPromise = postJSON(ABO_URL, daten, 15000).then(function (r) {
-        if (r.ok && r.body && r.body.ok && r.body.subscriptionId) {
-          vorgang.bestellnummer = r.body.bestellnummer;
-          return { subscriptionId: r.body.subscriptionId };
-        }
-        vorgang.fehlerBody = r.body || { message: 'PayPal konnte das Abo gerade nicht anlegen.' };
-        throw new Error('Abo nicht angelegt');
-      });
-
-      try {
-        pp.session.start({ presentationMode: 'auto' }, aboPromise);
-      } catch (err) {
-        pp.offen = null;
-        zeigeFormFehler('PayPal konnte nicht geöffnet werden. Bitte versuch es noch einmal.');
+    var aboPromise = postJSON(ABO_URL, daten, 15000).then(function (r) {
+      if (r.ok && r.body && r.body.ok && r.body.subscriptionId) {
+        vorgang.bestellnummer = r.body.bestellnummer;
+        return { subscriptionId: r.body.subscriptionId };
       }
+      vorgang.fehlerBody = r.body || { message: 'PayPal konnte das Abo gerade nicht anlegen.' };
+      throw new Error('Abo nicht angelegt');
     });
+
+    try {
+      pp.session.start({ presentationMode: 'auto' }, aboPromise);
+    } catch (err) {
+      pp.offen = null;
+      zeigeFormFehler('PayPal konnte nicht geöffnet werden. Bitte versuch es noch einmal.');
+    }
   }
 
   function ppGenehmigt(data) {
@@ -612,8 +630,7 @@
       return;
     }
     sendet = true;
-    ppButton.hidden = true;
-    ppMeldung('Deine Bestellung wird gespeichert …');
+    ppButtonZustand('speichern');
 
     var daten = Object.assign({}, vorgang.daten, {
       zahlungsart: 'paypal',
@@ -626,9 +643,8 @@
         throw new Error((r.body && r.body.message) || '');
       })
       .catch(function (err) {
-        // Abo besteht bei PayPal, Bestellung aber nicht gespeichert: Kunde soll anrufen
-        sendet = false;
-        ppMeldung('');
+        // Abo besteht bei PayPal, Bestellung aber nicht gespeichert: Button bleibt gesperrt (kein zweites Abo), Kunde soll anrufen
+        submitBtn.textContent = 'Bitte ruf uns an: ' + TELEFON;
         zeigeFormFehler((err && err.message) || ('Dein PayPal-Abo ist angelegt, aber die Bestellung konnte nicht gespeichert werden. Bitte ruf uns kurz an (' + TELEFON + ') und nenn die Bestellnummer ' + vorgang.bestellnummer + '.'));
       });
   }

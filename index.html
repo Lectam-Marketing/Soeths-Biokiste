@@ -166,49 +166,71 @@
              und in ZAHLUNGSARTEN (main.js) und netlify/lib/bestellung.js eintragen. -->
         <fieldset class="field payment" aria-describedby="zahlungsart-error">
           <legend>Wie möchtest du zahlen?</legend>
-          <div class="payment__options">
-            <label class="choice">
-              <input type="radio" name="zahlungsart" value="paypal" required>
-              <span class="choice__text">PayPal</span>
-              <img class="choice__logo choice__logo--paypal" src="assets/payment/paypal.svg" width="78" height="22" alt="PayPal">
-            </label>
-            <label class="choice">
-              <input type="radio" name="zahlungsart" value="sepa">
-              <span class="choice__text">SEPA-Lastschrift</span>
-              <!-- SEPA-Wortmarke des European Payments Council (Quelle: Simple Icons, Farbe #2350A9) -->
-              <img class="choice__logo choice__logo--sepa" src="assets/payment/sepa.svg" width="59" height="22" alt="SEPA-Lastschrift">
-            </label>
-            <label class="choice">
-              <input type="radio" name="zahlungsart" value="rechnung">
-              <span class="choice__text">Rechnung</span>
-              <img class="choice__logo" src="assets/payment/rechnung.svg" width="24" height="24" alt="Rechnung">
-            </label>
-          </div>
-          <p class="secure-note"><img src="assets/payment/schloss.svg" width="14" height="14" alt="" aria-hidden="true"> Sichere Zahlung, verschlüsselte Übertragung</p>
-          <p class="field-error" id="zahlungsart-error" data-error-for="zahlungsart" aria-live="polite"></p>
+          <!-- Zahlungsarten als Karten. Neue Art: Karte mit data-pay-card + Panel ergänzen,
+               in ZAHLUNGSARTEN (main.js) und netlify/lib/bestellung.js eintragen. -->
+          <div class="pay-options">
 
-          <div class="payment__panel" data-payment-panel="paypal" hidden>
-            <p class="field-hint"><strong>30 € pro Lieferung, erste Zahlung heute, danach wöchentlich.</strong> Nach 5 Zahlungen endet das Abo automatisch, die 6. Kiste ist gratis.</p>
-          </div>
-
-          <div class="payment__panel" data-payment-panel="sepa" hidden>
-            <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
-            <div class="field">
-              <label for="iban">IBAN</label>
-              <input id="iban" name="iban" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DE00 0000 0000 0000 0000 00" maxlength="42" aria-describedby="iban-error sepa-text">
-              <p class="field-error" id="iban-error" data-error-for="iban" aria-live="polite"></p>
-              <!-- TODO: Gläubiger-ID und finalen Mandatstext vom Kunden einsetzen.
-                   Kein extra Häkchen: Das Mandat wird mit dem Absenden der Bestellung erteilt, Kontoinhaber = Besteller. -->
-              <p class="mandate" id="sepa-text">
-                Mit dem Absenden ermächtigst du Söth's Biokiste (Gläubiger-ID: DE00ZZZ00000000000), Zahlungen von deinem Konto mittels Lastschrift einzuziehen. Zugleich weist du dein Kreditinstitut an, diese Lastschriften einzulösen. Die Mandatsreferenz teilen wir dir separat mit. Du kannst innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrags verlangen. Es gelten die mit deinem Kreditinstitut vereinbarten Bedingungen.
-              </p>
+            <div class="pay-card" data-pay-card="paypal">
+              <label class="pay-card__head">
+                <input class="pay-card__input" type="radio" name="zahlungsart" value="paypal" required>
+                <span class="pay-card__radio" aria-hidden="true"></span>
+                <span class="pay-card__text">
+                  <span class="pay-card__title">PayPal</span>
+                  <span class="pay-card__sub"><span data-preis>30 €</span> pro Lieferung, endet automatisch nach <span data-bezahlt>5</span> Zahlungen</span>
+                </span>
+                <img class="pay-card__logo pay-card__logo--paypal" src="assets/payment/paypal.svg" width="78" height="22" alt="PayPal">
+              </label>
+              <div class="payment__panel" data-payment-panel="paypal" hidden>
+                <p class="field-hint">Erste Zahlung heute, danach wöchentlich. Nach <span data-bezahlt>5</span> Zahlungen endet das Abo automatisch, die 6. Kiste ist gratis.</p>
+              </div>
             </div>
-          </div>
 
-          <div class="payment__panel" data-payment-panel="rechnung" hidden>
-            <!-- TODO: Zahlungsziel für Rechnung vom Kunden bestätigen -->
-            <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus. Du bekommst mit jeder Lieferung eine Rechnung.</p>
+            <div class="pay-card" data-pay-card="sepa">
+              <label class="pay-card__head">
+                <input class="pay-card__input" type="radio" name="zahlungsart" value="sepa">
+                <span class="pay-card__radio" aria-hidden="true"></span>
+                <span class="pay-card__text">
+                  <span class="pay-card__title">SEPA-Lastschrift</span>
+                  <span class="pay-card__sub">Bequem per Bankeinzug</span>
+                </span>
+                <!-- SEPA-Wortmarke des European Payments Council (Quelle: Simple Icons, Farbe #2350A9) -->
+                <img class="pay-card__logo pay-card__logo--sepa" src="assets/payment/sepa.svg" width="59" height="22" alt="SEPA-Lastschrift">
+              </label>
+              <div class="payment__panel" data-payment-panel="sepa" hidden>
+                <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
+                <div class="field">
+                  <label for="iban">IBAN</label>
+                  <input id="iban" name="iban" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DE00 0000 0000 0000 0000 00" maxlength="42" aria-describedby="iban-error sepa-text">
+                  <p class="field-error" id="iban-error" data-error-for="iban" aria-live="polite"></p>
+                  <!-- TODO: Gläubiger-ID und finalen Mandatstext vom Kunden einsetzen.
+                       Kein extra Häkchen: Das Mandat wird mit dem Absenden der Bestellung erteilt, Kontoinhaber = Besteller. -->
+                  <p class="mandate" id="sepa-text">
+                    Mit dem Absenden ermächtigst du Söth's Biokiste (Gläubiger-ID: DE00ZZZ00000000000), Zahlungen von deinem Konto mittels Lastschrift einzuziehen. Zugleich weist du dein Kreditinstitut an, diese Lastschriften einzulösen. Die Mandatsreferenz teilen wir dir separat mit. Du kannst innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrags verlangen. Es gelten die mit deinem Kreditinstitut vereinbarten Bedingungen.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pay-card" data-pay-card="rechnung">
+              <label class="pay-card__head">
+                <input class="pay-card__input" type="radio" name="zahlungsart" value="rechnung">
+                <span class="pay-card__radio" aria-hidden="true"></span>
+                <span class="pay-card__text">
+                  <span class="pay-card__title">Rechnung</span>
+                  <!-- TODO: Formulierung von Söth's bestätigen lassen -->
+                  <span class="pay-card__sub">Du bekommst eine Rechnung zu jeder Lieferung</span>
+                </span>
+                <img class="pay-card__logo pay-card__logo--icon" src="assets/payment/rechnung.svg" width="22" height="22" alt="Rechnung">
+              </label>
+              <div class="payment__panel" data-payment-panel="rechnung" hidden>
+                <!-- TODO: Zahlungsziel für Rechnung vom Kunden bestätigen -->
+                <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
+              </div>
+            </div>
+
           </div>
+          <p class="field-error" id="zahlungsart-error" data-error-for="zahlungsart" aria-live="polite"></p>
+          <p class="secure-note"><img src="assets/payment/schloss.svg" width="13" height="13" alt="" aria-hidden="true">Sichere Zahlung, verschlüsselte Übertragung</p>
         </fieldset>
 
         <div class="field">
@@ -228,15 +250,13 @@
 
         <p class="form-error" id="form-error" role="alert" hidden></p>
 
-        <!-- "Zahlungspflichtig bestellen" wegen Button-Lösung (§ 312j BGB) -->
-        <button type="submit" class="btn btn--primary btn--block btn--lg" id="submit-btn">Zahlungspflichtig bestellen</button>
-        <p class="field-hint center" id="hint-lieferung">Abgerechnet wird jede Kiste erst bei Lieferung.</p>
+        <!-- Hinweis zur Zahlung, Text wird je nach Zahlungsart von main.js gesetzt (Beträge aus den Konstanten) -->
+        <p class="order-hint" id="order-hint" aria-live="polite">Abgerechnet wird jede Kiste erst bei Lieferung, <span data-preis>30 €</span> pro Kiste.</p>
 
-        <!-- PayPal: ersetzt den Absenden-Button, wenn PayPal gewählt ist (JavaScript SDK v6) -->
-        <div class="paypal-box" id="paypal-box" hidden>
-          <p class="paypal-box__legal">Mit Klick auf den PayPal-Button bestellst du zahlungspflichtig. Die erste Zahlung über 30 € erfolgt heute.</p>
-          <paypal-button id="paypal-button" type="subscribe" hidden></paypal-button>
-          <p class="field-hint center" id="paypal-status" aria-live="polite">PayPal wird geladen …</p>
+        <!-- Ein einziger Bestell-Button für alle Zahlungsarten ("Zahlungspflichtig bestellen" wegen § 312j BGB).
+             Bei PayPal öffnet derselbe Button direkt das PayPal-Fenster (JavaScript SDK v6, Sitzung wird im Klick gestartet). -->
+        <div class="order-actions">
+          <button type="submit" class="btn btn--primary btn--block btn--lg" id="submit-btn">Zahlungspflichtig bestellen</button>
         </div>
       </div>
     </section>
