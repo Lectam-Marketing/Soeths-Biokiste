@@ -3,8 +3,10 @@
 Arbeitsanweisung für Claude. Ursprüngliches Briefing (Phase 1) plus Phase 2 unten.
 
 ## Aktueller Stand (Dezember 2026)
-- Live unter https://soeths-biokiste-fv5r.netlify.app (Netlify-Projekt `soeths-biokiste-fv5r`, Repo `Lectam-Marketing/Soeths-Biokiste`, Branch `main`, öffentlich)
-- Jeder Push auf `main` geht live und kostet Netlify-Credits. Änderungen sammeln, vorher lokal testen.
+- Einziges gültiges Netlify-Projekt: `soeths-biokiste` in Marcels Netlify-Team, live unter https://soeths-biokiste.netlify.app (Subdomain angebot.soeths-biokiste.de folgt). Die Projekte `soeths-biokiste-fv5r` und `soeths-biokiste-7xcb` in Nicks Account sind versehentlich entstanden und werden nicht verwendet.
+- Repo `Lectam-Marketing/Soeths-Biokiste`, Branch `main`. Veröffentlicht wird **ausschließlich per Push auf main** (Marcels Projekt deployt automatisch). Kein `netlify deploy`, kein `netlify link`.
+- Lokal testen nur mit `netlify dev` bzw. node und der lokalen `.env`.
+- Alle Umgebungsvariablen pflegt Marcel in seinem Netlify-Projekt.
 - SEPA: kein Feld „Kontoinhaber“ und keine Mandats-Checkbox mehr. Kontoinhaber = Besteller, das Mandat gilt mit dem Absenden. Im Sheet bleiben die Spalten `kontoinhaber` (Vor- und Nachname) und `sepa_mandat` („ja“).
 - Nach Kistenwahl scrollt die Seite automatisch zum Formular.
 - Cookie-Banner: „Cookies akzeptieren“ als Hauptbutton, „Ablehnen“ dezent grau, aber gleich hoch und lesbar. Nicht weiter abschwächen (TDDDG/DSGVO).
@@ -162,6 +164,6 @@ Die Webhook-URL lautet nach dem Deploy `https://soeths-biokiste.netlify.app/.net
 - Über dem PayPal-Button steht „Mit Klick auf den PayPal-Button bestellst du zahlungspflichtig.“ (Button-Lösung § 312j BGB).
 - `paypal-webhook.js` antwortet bei vorübergehenden Fehlern (PayPal oder Make nicht erreichbar) mit 500, damit PayPal es später erneut sendet. Ungültige Signaturen werden mit 200 verworfen.
 - PLZ-Liste in `liefergebiet.js`. **Leere Liste = Prüfung aus**, sonst könnte niemand bestellen.
-- Korrekte Webhook-URL: `https://soeths-biokiste-fv5r.netlify.app/.netlify/functions/paypal-webhook` (nach Domain-Umzug entsprechend die neue Domain).
+- Webhook-URL: `https://soeths-biokiste.netlify.app/.netlify/functions/paypal-webhook` (nach Umzug auf angebot.soeths-biokiste.de die URL im PayPal-Dashboard anpassen).
 - Sandbox-Plan angelegt am 01.12.2026: `PAYPAL_PLAN_ID = P-0XJ90129X4754690TNMHLIFQ` (Plan-IDs sind nicht geheim). Für live muss mit Live-Zugangsdaten ein eigener Plan angelegt werden.
 - Setup ohne Node.js: `bash scripts/paypal-setup.sh` (liest die `.env`, braucht nur curl).
