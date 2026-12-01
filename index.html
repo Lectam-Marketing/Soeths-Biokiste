@@ -10,6 +10,7 @@
   <link rel="icon" href="assets/logo.webp" type="image/webp">
   <link rel="preload" href="assets/logo.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="styles.css">
+  <script src="liefergebiet.js" defer></script>
   <script src="main.js" defer></script>
 </head>
 <body>
@@ -161,13 +162,17 @@
           <textarea id="lieferhinweis" name="lieferhinweis" rows="2" maxlength="500" placeholder="z. B. Kiste bitte an der Garage abstellen"></textarea>
         </div>
 
-        <!-- Zahlungsart. Neue Option (z. B. PayPal-Abo, Phase 2): Radio hier ergänzen,
-             passendes Panel mit data-payment-panel anlegen und in ZAHLUNGSARTEN (main.js + submit.js) eintragen. -->
+        <!-- Zahlungsart. Neue Option: Radio hier ergänzen, passendes Panel mit data-payment-panel anlegen
+             und in ZAHLUNGSARTEN (main.js) und netlify/lib/bestellung.js eintragen. -->
         <fieldset class="field payment" aria-describedby="zahlungsart-error">
           <legend>Wie möchtest du zahlen?</legend>
           <div class="payment__options">
             <label class="choice">
-              <input type="radio" name="zahlungsart" value="sepa" required>
+              <input type="radio" name="zahlungsart" value="paypal" required>
+              <span>PayPal</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="zahlungsart" value="sepa">
               <span>SEPA-Lastschrift</span>
             </label>
             <label class="choice">
@@ -176,9 +181,13 @@
             </label>
           </div>
           <p class="field-error" id="zahlungsart-error" data-error-for="zahlungsart" aria-live="polite"></p>
-          <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
+
+          <div class="payment__panel" data-payment-panel="paypal" hidden>
+            <p class="field-hint"><strong>30 € pro Lieferung, erste Zahlung heute, danach wöchentlich.</strong> Nach 5 Zahlungen endet das Abo automatisch, die 6. Kiste ist gratis.</p>
+          </div>
 
           <div class="payment__panel" data-payment-panel="sepa" hidden>
+            <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
             <div class="field">
               <label for="iban">IBAN</label>
               <input id="iban" name="iban" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DE00 0000 0000 0000 0000 00" maxlength="42" aria-describedby="iban-error sepa-text">
@@ -193,7 +202,7 @@
 
           <div class="payment__panel" data-payment-panel="rechnung" hidden>
             <!-- TODO: Zahlungsziel für Rechnung vom Kunden bestätigen -->
-            <p class="field-hint">Du bekommst mit jeder Lieferung eine Rechnung.</p>
+            <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus. Du bekommst mit jeder Lieferung eine Rechnung.</p>
           </div>
         </fieldset>
 
@@ -216,8 +225,14 @@
 
         <!-- "Zahlungspflichtig bestellen" wegen Button-Lösung (§ 312j BGB) -->
         <button type="submit" class="btn btn--primary btn--block btn--lg" id="submit-btn">Zahlungspflichtig bestellen</button>
-        <!-- TODO: Widerrufsbelehrung vom Kunden prüfen lassen und ggf. verlinken -->
-        <p class="field-hint center">Abgerechnet wird jede Kiste erst bei Lieferung.</p>
+        <p class="field-hint center" id="hint-lieferung">Abgerechnet wird jede Kiste erst bei Lieferung.</p>
+
+        <!-- PayPal: ersetzt den Absenden-Button, wenn PayPal gewählt ist (JavaScript SDK v6) -->
+        <div class="paypal-box" id="paypal-box" hidden>
+          <p class="paypal-box__legal">Mit Klick auf den PayPal-Button bestellst du zahlungspflichtig. Die erste Zahlung über 30 € erfolgt heute.</p>
+          <paypal-button id="paypal-button" type="subscribe" hidden></paypal-button>
+          <p class="field-hint center" id="paypal-status" aria-live="polite">PayPal wird geladen …</p>
+        </div>
       </div>
     </section>
   </form>
@@ -266,11 +281,11 @@
 <!-- Cookie-Banner -->
 <div class="consent" id="consent" role="dialog" aria-labelledby="consent-title" aria-live="polite" hidden>
   <div class="consent__inner">
-    <p class="consent__title" id="consent-title">Darf Meta mitmessen?</p>
-    <p class="consent__text">Mit deiner Zustimmung nutzen wir das Meta Pixel, um zu sehen, welche Werbung funktioniert. Ohne Zustimmung bleibt alles aus. Mehr in der <a href="https://soeths-biokiste.de/shop/service/datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
+    <p class="consent__title" id="consent-title">Cookies</p>
+    <p class="consent__text">Wir nutzen Cookies, um unsere Seite und Werbung zu verbessern. <a href="https://soeths-biokiste.de/shop/service/datenschutz/" target="_blank" rel="noopener">Datenschutz</a></p>
     <div class="consent__actions">
-      <button type="button" class="btn btn--consent" data-consent="denied">Ablehnen</button>
-      <button type="button" class="btn btn--consent" data-consent="granted">Akzeptieren</button>
+      <button type="button" class="btn btn--consent btn--consent-alt" data-consent="denied">Ablehnen</button>
+      <button type="button" class="btn btn--consent" data-consent="granted">Cookies akzeptieren</button>
     </div>
   </div>
 </div>

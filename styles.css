@@ -196,6 +196,9 @@ input[aria-invalid="true"] { border-color: var(--c-error); background: var(--c-e
 .payment.is-invalid .payment__options .choice { border-color: var(--c-error); }
 .payment__panel { margin-top: 16px; padding: 16px; background: var(--c-surface); border-radius: var(--radius-sm); }
 .payment__panel .field:last-child { margin-bottom: 0; }
+.paypal-box { margin-top: 4px; }
+.paypal-box__legal { font-size: .95rem; font-weight: 600; color: var(--c-heading); margin-bottom: 10px; }
+paypal-button { display: block; width: 100%; min-height: 50px; }
 .mandate { font-size: .8125rem; line-height: 1.5; color: var(--c-muted); margin: 10px 0 0; }
 
 /* Zusammenfassung */
@@ -262,10 +265,16 @@ body.consent-open .sticky-cta { display: none; }
 }
 .consent__title { font-weight: 800; color: var(--c-heading); margin-bottom: 6px; }
 .consent__text { font-size: .9375rem; }
-.consent__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-/* Beide Buttons bewusst gleich prominent */
-.btn--consent { background: var(--c-primary-dark); color: var(--c-white); padding: 12px; }
+.consent__actions { display: grid; grid-template-columns: 1fr 1.8fr; gap: 8px; margin-top: 12px; }
+/* Ablehnen bleibt gleich groß und gut sichtbar (TDDDG/DSGVO), nur optisch zweitrangig */
+.btn--consent { background: var(--c-primary-dark); color: var(--c-white); padding: 12px 8px; font-size: 1rem; white-space: nowrap; }
 .btn--consent:hover { background: var(--c-primary-darker); }
+/* Ablehnen: dezent grau, aber lesbar, gleich hoch und klar als Button erkennbar (nicht "deaktiviert" aussehen lassen) */
+.btn--consent-alt {
+  background: transparent; color: var(--c-muted);
+  border: 1px solid var(--c-border); font-weight: 500;
+}
+.btn--consent-alt:hover { background: var(--c-surface); }
 
 /* ---------- Danke-Seite ---------- */
 .thanks { padding: 32px 0 24px; text-align: center; }

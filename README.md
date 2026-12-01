@@ -45,4 +45,16 @@ Vor jedem Push: Formular lokal absenden, Ansicht auf 375 px prüfen.
 Vor jeder Session `git pull`. Kleine Commits auf Deutsch, nach jedem Schritt pushen.
 
 > Hinweis Datenschutz: Das Google Sheet in Make enthält IBANs. Zugriff auf das Nötigste beschränken.
-> 
+>
+
+## Phase 2: PayPal-Abo und Liefergebiet
+| Datei | Zweck |
+|---|---|
+| `liefergebiet.js` | PLZ-Liste (leer = Prüfung aus), wird von Browser und Functions genutzt |
+| `netlify/lib/` | gemeinsame Logik (Validierung, PayPal-Client), keine eigene Function |
+| `netlify/functions/config.js` | gibt PayPal Client ID, Plan-ID und Umgebung ans Frontend |
+| `netlify/functions/create-subscription.js` | legt das PayPal-Abo an (JavaScript SDK v6) |
+| `netlify/functions/paypal-webhook.js` | prüft PayPal-Ereignisse und leitet sie an Make weiter |
+| `scripts/paypal-setup.mjs` | einmalig lokal: Produkt + Abo-Plan anlegen, gibt die Plan-ID aus |
+
+Details und Umgebungsvariablen: siehe `CLAUDE.md`.

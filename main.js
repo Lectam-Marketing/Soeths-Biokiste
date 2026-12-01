@@ -14,12 +14,16 @@
 
   var META_PIXEL_ID = '1277588763942941';
   var ENDPOINT = '/.netlify/functions/submit';
+  var CONFIG_URL = '/.netlify/functions/config';
+  var ABO_URL = '/.netlify/functions/create-subscription';
+  var TELEFON = '04847 8094700';
   var CONSENT_KEY = 'sb_consent_v1';
   var ATTR_KEY = 'sb_attribution';
   var LEAD_KEY = 'sb_lead';
 
-  // Zahlungsarten. Phase 2: { paypal: { felder: [] } } ergänzen + Radio/Panel im HTML.
+  // Zahlungsarten. Neue Art: hier eintragen + Radio/Panel im HTML + netlify/lib/bestellung.js
   var ZAHLUNGSARTEN = {
+    paypal: { felder: [] },
     sepa: { felder: ['iban'] },
     rechnung: { felder: [] }
   };
@@ -201,11 +205,11 @@
     try { el.setSelectionRange(neuPos, neuPos); } catch (e) { /* egal */ }
   });
 
-  /* ---------- PLZ (Phase 2: Liefergebiet prüfen) ---------- */
+  /* ---------- PLZ: Liefergebiet (Liste in liefergebiet.js) ---------- */
   function pruefePlz(plz) {
-    // Phase 2: hier gegen Liefergebiet prüfen, z. B. LIEFERGEBIET.includes(plz)
-    // und bei Bedarf eine Meldung zurückgeben.
-    return '';
+    var lg = window.SB_LIEFERGEBIET;
+    if (!lg || lg.beliefert(plz)) return '';
+    return lg.MELDUNG;
   }
 
   /* ---------- Validierung ---------- */
@@ -304,6 +308,7 @@
     if (t.name === 'zahlungsart') {
       zeigeFehler('zahlungsart', '');
       zeigePanel(t.value);
+      zeigeAbsenden(t.value);
     }
     if (t.type === 'checkbox' && REGELN[t.name]) pruefe(t.name);
   });
@@ -333,7 +338,6 @@
       if (k !== art) ZAHLUNGSARTEN[k].felder.forEach(function (f) { zeigeFehler(f, ''); });
     });
   }
-  if (zahlungsart()) zeigePanel(zahlungsart()); // nach Zurück-Navigation
 
   /* ---------- Sticky-Button ---------- */
   var sticky = document.getElementById('sticky-cta');
@@ -354,6 +358,7 @@
 
   /* ---------- Absenden ---------- */
   var submitBtn = document.getElementById('submit-btn');
+  var hintLieferung = document.getElementById('hint-lieferung');
   var formError = document.getElementById('form-error');
   var sendet = false;
   var BTN_TEXT = submitBtn.textContent;
@@ -369,34 +374,24 @@
     submitBtn.textContent = BTN_TEXT;
   }
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (sendet) return;
-    zeigeFormFehler('');
-
-    // Honeypot gefüllt: so tun, als wäre alles gut
-    if (form.elements.website.value) { location.href = 'danke.html'; return; }
-
+  // Prüft alle Felder, zeigt Fehler am Feld und springt zum ersten. true = alles ok.
+  function formularOk() {
     var ersterFehler = null;
     REIHENFOLGE.forEach(function (name) {
       beruehrt[name] = true;
       if (pruefe(name) && !ersterFehler) ersterFehler = name;
     });
-    if (ersterFehler) {
-      var el = ersterFehler === 'kiste' ? document.getElementById('kiste') : feldElement(ersterFehler);
-      if (ersterFehler === 'kiste') { el.scrollIntoView({ block: 'start' }); feldElement('kiste').focus({ preventScroll: true }); }
-      else if (el) { el.focus(); }
-      return;
-    }
+    if (!ersterFehler) return true;
+    var el = ersterFehler === 'kiste' ? document.getElementById('kiste') : feldElement(ersterFehler);
+    if (ersterFehler === 'kiste') { el.scrollIntoView({ block: 'start' }); feldElement('kiste').focus({ preventScroll: true }); }
+    else if (el) { el.focus(); }
+    return false;
+  }
 
-    sendet = true;
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Wird gesendet …';
-
-    var eventId = uuid();
+  function sammleDaten(eventId) {
     var art = zahlungsart();
     var attr = readJSON(session, ATTR_KEY) || {};
-    var daten = {
+    return {
       kiste: wert('kiste'),
       vorname: wert('vorname'),
       nachname: wert('nachname'),
@@ -423,51 +418,222 @@
       fbc: getCookie('_fbc'),
       page_url: location.href.split('#')[0]
     };
+  }
 
+  // POST als JSON, Ergebnis: { ok, status, body }. Wirft nur bei Netzwerkfehler/Timeout.
+  function postJSON(url, daten, timeoutMs) {
     var ctrl = 'AbortController' in window ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
-
-    fetch(ENDPOINT, {
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 20000);
+    return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(daten),
       signal: ctrl ? ctrl.signal : undefined
-    })
-      .then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (body) {
-          return { ok: res.ok, body: body };
-        });
-      })
+    }).then(function (res) {
+      clearTimeout(timer);
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        return { ok: res.ok, status: res.status, body: body };
+      });
+    }, function (err) { clearTimeout(timer); throw err; });
+  }
+
+  function zeigeServerFehler(body) {
+    if (body && body.fehler) {
+      var erstes = null;
+      Object.keys(body.fehler).forEach(function (k) {
+        zeigeFehler(k, body.fehler[k]);
+        if (!erstes) erstes = k;
+      });
+      var fe = erstes && feldElement(erstes);
+      if (fe) fe.focus();
+    }
+  }
+
+  function erfolg(daten, bestellnummer) {
+    session.set(LEAD_KEY, JSON.stringify({ event_id: daten.event_id, kiste: daten.kiste, bestellnummer: bestellnummer || '' }));
+    location.href = 'danke.html';
+  }
+
+  // Bestellung an submit.js schicken. versuche > 1 wiederholt bei Netzwerk-/Serverfehlern (für PayPal).
+  function sendeBestellung(daten, versuche) {
+    return postJSON(ENDPOINT, daten).then(function (r) {
+      if (r.ok && r.body && r.body.ok) return r;
+      if (versuche > 1 && r.status >= 500) return warte(1500).then(function () { return sendeBestellung(daten, versuche - 1); });
+      return r;
+    }, function (err) {
+      if (versuche > 1) return warte(1500).then(function () { return sendeBestellung(daten, versuche - 1); });
+      throw err;
+    });
+  }
+  function warte(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (sendet) return;
+    zeigeFormFehler('');
+
+    // Honeypot gefüllt: so tun, als wäre alles gut
+    if (form.elements.website.value) { location.href = 'danke.html'; return; }
+    if (!formularOk()) return;
+
+    // PayPal läuft über den PayPal-Button, nicht über diesen Button (z. B. Enter-Taste)
+    if (zahlungsart() === 'paypal') { zeigeFormFehler('Bitte schließ die Bestellung über den PayPal-Button ab.'); return; }
+
+    sendet = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Wird gesendet …';
+
+    var daten = sammleDaten(uuid());
+    sendeBestellung(daten, 1)
       .then(function (r) {
-        clearTimeout(timer);
-        if (r.ok && r.body && r.body.ok) {
-          session.set(LEAD_KEY, JSON.stringify({
-            event_id: eventId,
-            kiste: daten.kiste,
-            bestellnummer: r.body.bestellnummer || ''
-          }));
-          location.href = 'danke.html';
-          return;
-        }
-        // Serverseitige Feldfehler anzeigen
-        if (r.body && r.body.fehler) {
-          var erstes = null;
-          Object.keys(r.body.fehler).forEach(function (k) {
-            zeigeFehler(k, r.body.fehler[k]);
-            if (!erstes) erstes = k;
-          });
-          var fe = erstes && feldElement(erstes);
-          if (fe) fe.focus();
-        }
-        zeigeFormFehler((r.body && r.body.message) || 'Da ist etwas schiefgelaufen. Bitte versuch es noch einmal oder ruf uns an: 04847 8094700.');
+        if (r.ok && r.body && r.body.ok) { erfolg(daten, r.body.bestellnummer); return; }
+        zeigeServerFehler(r.body);
+        zeigeFormFehler((r.body && r.body.message) || 'Da ist etwas schiefgelaufen. Bitte versuch es noch einmal oder ruf uns an: ' + TELEFON + '.');
         freigeben();
       })
       .catch(function () {
-        clearTimeout(timer);
-        zeigeFormFehler('Keine Verbindung. Bitte prüf dein Internet und versuch es noch einmal. Oder ruf uns an: 04847 8094700.');
+        zeigeFormFehler('Keine Verbindung. Bitte prüf dein Internet und versuch es noch einmal. Oder ruf uns an: ' + TELEFON + '.');
         freigeben();
       });
   });
+
+  /* ---------- PayPal (JavaScript SDK v6, Abo) ---------- */
+  var ppBox = document.getElementById('paypal-box');
+  var ppButton = document.getElementById('paypal-button');
+  var ppStatus = document.getElementById('paypal-status');
+  var pp = { status: 'aus', session: null, laden: null, offen: null };
+
+  function ppMeldung(text) { if (ppStatus) { ppStatus.textContent = text; ppStatus.hidden = !text; } }
+
+  // Absenden-Button oder PayPal-Button zeigen
+  function zeigeAbsenden(art) {
+    var istPayPal = art === 'paypal';
+    submitBtn.hidden = istPayPal;
+    if (hintLieferung) hintLieferung.hidden = istPayPal;
+    if (ppBox) ppBox.hidden = !istPayPal;
+    zeigeFormFehler('');
+    if (istPayPal) ladePayPal();
+  }
+
+  function ladeSkript(src) {
+    return new Promise(function (ok, fehler) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = ok; s.onerror = function () { fehler(new Error('SDK nicht geladen')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ladePayPal() {
+    if (pp.laden) return pp.laden;
+    ppMeldung('PayPal wird geladen …');
+    pp.laden = fetch(CONFIG_URL)
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) {
+        if (!cfg.paypalAktiv) throw new Error('nicht konfiguriert');
+        var host = cfg.paypalEnv === 'live' ? 'https://www.paypal.com' : 'https://www.sandbox.paypal.com';
+        return ladeSkript(host + '/web-sdk/v6/core').then(function () {
+          return window.paypal.createInstance({ clientId: cfg.paypalClientId, components: ['paypal-subscriptions'], pageType: 'checkout' });
+        });
+      })
+      .then(function (sdk) {
+        return sdk.findEligibleMethods({ currencyCode: 'EUR', paymentFlow: 'RECURRING_PAYMENT' }).then(function (methoden) {
+          if (!methoden.isEligible('paypal')) throw new Error('nicht verfügbar');
+          pp.session = sdk.createPayPalSubscriptionPaymentSession({
+            onApprove: ppGenehmigt,
+            onCancel: function () {
+              pp.offen = null;
+              ppMeldung('');
+              zeigeFormFehler('Du hast PayPal abgebrochen. Deine Angaben sind noch da, du kannst es einfach noch einmal versuchen.');
+            },
+            onError: function (err) {
+              if (window.console) console.error('PayPal-Fehler', err && err.code);
+              var serverFehler = pp.offen && pp.offen.fehlerBody;
+              pp.offen = null;
+              ppMeldung('');
+              if (serverFehler) {
+                zeigeServerFehler(serverFehler);
+                zeigeFormFehler(serverFehler.message || 'Bitte prüf die markierten Felder.');
+              } else {
+                zeigeFormFehler('Mit PayPal hat es gerade nicht geklappt. Bitte versuch es noch einmal oder wähl eine andere Zahlungsart.');
+              }
+            }
+          });
+          pp.status = 'bereit';
+          ppButton.hidden = false;
+          ppMeldung('');
+        });
+      })
+      .catch(function (err) {
+        if (window.console) console.error('PayPal nicht verfügbar:', err && err.message);
+        pp.status = 'fehler';
+        pp.laden = null; // beim nächsten Auswählen neu versuchen
+        ppMeldung('PayPal ist gerade nicht verfügbar. Bitte wähl SEPA-Lastschrift oder Rechnung.');
+      });
+    return pp.laden;
+  }
+
+  // Klick auf den PayPal-Button: erst Formular prüfen, dann Abo anlegen und PayPal öffnen.
+  // session.start() muss direkt im Klick passieren (nicht abwarten), sonst blockt der Browser das Fenster.
+  if (ppButton) {
+    ppButton.addEventListener('click', function () {
+      zeigeFormFehler('');
+      if (pp.status !== 'bereit' || pp.offen || sendet) return;
+      if (form.elements.website.value) { location.href = 'danke.html'; return; }
+      if (!formularOk()) return;
+
+      var daten = sammleDaten(uuid());
+      var vorgang = { daten: daten, bestellnummer: '', fehlerBody: null };
+      pp.offen = vorgang;
+
+      var aboPromise = postJSON(ABO_URL, daten, 15000).then(function (r) {
+        if (r.ok && r.body && r.body.ok && r.body.subscriptionId) {
+          vorgang.bestellnummer = r.body.bestellnummer;
+          return { subscriptionId: r.body.subscriptionId };
+        }
+        vorgang.fehlerBody = r.body || { message: 'PayPal konnte das Abo gerade nicht anlegen.' };
+        throw new Error('Abo nicht angelegt');
+      });
+
+      try {
+        pp.session.start({ presentationMode: 'auto' }, aboPromise);
+      } catch (err) {
+        pp.offen = null;
+        zeigeFormFehler('PayPal konnte nicht geöffnet werden. Bitte versuch es noch einmal.');
+      }
+    });
+  }
+
+  function ppGenehmigt(data) {
+    var vorgang = pp.offen;
+    pp.offen = null;
+    if (!vorgang || !data || !data.subscriptionId) {
+      zeigeFormFehler('Die PayPal-Bestätigung ist unvollständig. Bitte ruf uns kurz an: ' + TELEFON + '.');
+      return;
+    }
+    sendet = true;
+    ppButton.hidden = true;
+    ppMeldung('Deine Bestellung wird gespeichert …');
+
+    var daten = Object.assign({}, vorgang.daten, {
+      zahlungsart: 'paypal',
+      paypal_subscription_id: data.subscriptionId,
+      bestellnummer: vorgang.bestellnummer
+    });
+    sendeBestellung(daten, 3)
+      .then(function (r) {
+        if (r.ok && r.body && r.body.ok) { erfolg(daten, r.body.bestellnummer); return; }
+        throw new Error((r.body && r.body.message) || '');
+      })
+      .catch(function (err) {
+        // Abo besteht bei PayPal, Bestellung aber nicht gespeichert: Kunde soll anrufen
+        sendet = false;
+        ppMeldung('');
+        zeigeFormFehler((err && err.message) || ('Dein PayPal-Abo ist angelegt, aber die Bestellung konnte nicht gespeichert werden. Bitte ruf uns kurz an (' + TELEFON + ') und nenn die Bestellnummer ' + vorgang.bestellnummer + '.'));
+      });
+  }
+
+  if (zahlungsart()) { zeigePanel(zahlungsart()); zeigeAbsenden(zahlungsart()); } // nach Zurück-Navigation
 
   // Nach Zurück aus dem Cache: Button wieder aktiv
   window.addEventListener('pageshow', function (e) { if (e.persisted) freigeben(); });

@@ -6,9 +6,33 @@
 [functions]
   node_bundler = "esbuild"
 
-# Keine internen Dateien ausliefern
+# Keine internen Dateien ausliefern (Quelltexte, Skripte, Doku)
 [[redirects]]
   from = "/scripts/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/CLAUDE.md"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.env*"
   to = "/404"
   status = 404
   force = true

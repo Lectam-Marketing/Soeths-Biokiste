@@ -3,78 +3,18 @@
  * Aufruf: POST /.netlify/functions/submit  (JSON)
  *
  * Umgebungsvariablen (Netlify-Dashboard):
- *   MAKE_WEBHOOK_URL  Pflicht
- *   META_PIXEL_ID     optional (Fallback unten)
- *   META_CAPI_TOKEN   optional, wenn leer wird CAPI übersprungen
+ *   MAKE_WEBHOOK_URL       Pflicht
+ *   META_PIXEL_ID          optional (Fallback unten)
+ *   META_CAPI_TOKEN        optional, wenn leer wird CAPI übersprungen
+ *   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV, PAYPAL_PLAN_ID   für Zahlungsart PayPal
  */
 const crypto = require('crypto');
-
-// Preis pro Kiste in Euro. WICHTIG: bei Änderung auch in main.js anpassen.
-const PREIS_PRO_KISTE = 30;
-const BEZAHLTE_KISTEN = 5;
-const ANGEBOT = '5+1';
-const KISTEN = ['Regionalkiste', 'Mixkiste'];
-// Phase 2: paypal ergänzen
-const ZAHLUNGSARTEN = ['sepa', 'rechnung'];
+const B = require('../lib/bestellung');
+const paypal = require('../lib/paypal');
 
 const META_API_VERSION = 'v23.0'; // TODO: gelegentlich auf aktuelle Graph-API-Version prüfen
 const PIXEL_ID_FALLBACK = '1277588763942941';
-
-const IBAN_LAENGEN = {
-  AD: 24, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24,
-  FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20,
-  LU: 20, LV: 21, MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19,
-  SK: 24, SM: 27
-};
-
-/* ---------- Helfer ---------- */
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  body: JSON.stringify(body)
-});
-
-const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-
-function cleanIban(v) { return String(v || '').replace(/[^0-9a-z]/gi, '').toUpperCase(); }
-
-function ibanGueltig(raw) {
-  const iban = cleanIban(raw);
-  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$/.test(iban)) return false;
-  const len = IBAN_LAENGEN[iban.slice(0, 2)];
-  if (!len || iban.length !== len) return false;
-  const umgestellt = iban.slice(4) + iban.slice(0, 4);
-  let rest = 0;
-  for (const ch of umgestellt) {
-    const ziffern = /[A-Z]/.test(ch) ? String(ch.charCodeAt(0) - 55) : ch;
-    for (const z of ziffern) rest = (rest * 10 + Number(z)) % 97;
-  }
-  return rest === 1;
-}
-
-function berlinTeile(date) {
-  const parts = new Intl.DateTimeFormat('de-DE', {
-    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-  }).formatToParts(date);
-  const p = {};
-  parts.forEach(({ type, value }) => { p[type] = value; });
-  return p;
-}
-
-function bestellnummer(date) {
-  const p = berlinTeile(date);
-  const zeichen = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne verwechselbare Zeichen
-  let suffix = '';
-  const bytes = crypto.randomBytes(4);
-  for (let i = 0; i < 4; i++) suffix += zeichen[bytes[i] % zeichen.length];
-  return `SB-${p.year}${p.month}${p.day}-${suffix}`;
-}
-
-function zeitstempel(date) {
-  const p = berlinTeile(date);
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
-}
+const TELEFON = '04847 8094700';
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 
@@ -92,24 +32,33 @@ function normText(t) {
     .replace(/[^a-z]/g, '');
 }
 
-/* ---------- Validierung ---------- */
-function validiere(d) {
-  const f = {};
-  if (!KISTEN.includes(d.kiste)) f.kiste = 'Bitte wähl eine Kiste aus.';
-  if (!d.vorname) f.vorname = 'Bitte gib deinen Vornamen ein.';
-  if (!d.nachname) f.nachname = 'Bitte gib deinen Nachnamen ein.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) f.email = 'Bitte gib eine gültige E-Mail-Adresse ein.';
-  if (d.telefon.replace(/\D/g, '').length < 6) f.telefon = 'Bitte gib eine gültige Telefonnummer ein.';
-  if (!d.strasse) f.strasse = 'Bitte gib Straße und Hausnummer ein.';
-  if (!/^\d{5}$/.test(d.plz)) f.plz = 'Die PLZ hat 5 Ziffern.';
-  // Phase 2: PLZ gegen Liefergebiet prüfen
-  if (!d.ort) f.ort = 'Bitte gib deinen Ort ein.';
-  if (!ZAHLUNGSARTEN.includes(d.zahlungsart)) f.zahlungsart = 'Bitte wähl eine Zahlungsart.';
-  if (d.zahlungsart === 'sepa') {
-    if (!ibanGueltig(d.iban)) f.iban = 'Diese IBAN ist ungültig. Bitte prüf sie noch einmal.';
+/* ---------- PayPal-Abo prüfen ---------- */
+// Ergebnis: { ok: true, status, payerEmail, naechsteZahlung } | { ok: false, grund } | { ok: 'ungeprueft' }
+async function pruefePayPal(d) {
+  if (!/^I-[A-Z0-9]{6,40}$/.test(d.paypal_subscription_id)) return { ok: false, grund: 'id' };
+  if (!B.BESTELLNUMMER_RE.test(d.bestellnummer)) return { ok: false, grund: 'bestellnummer' };
+  let r;
+  try {
+    r = await paypal.api('GET', `/v1/billing/subscriptions/${encodeURIComponent(d.paypal_subscription_id)}`);
+  } catch (err) {
+    console.error('PayPal nicht erreichbar:', d.bestellnummer, err.message);
+    return { ok: 'ungeprueft' };
   }
-  if (d.agb !== 'ja') f.agb = 'Bitte bestätige AGB und Datenschutz.';
-  return f;
+  if (r.status === 404) return { ok: false, grund: 'unbekannt' };
+  if (!r.ok) {
+    console.error('PayPal-Prüfung fehlgeschlagen:', d.bestellnummer, r.status);
+    return { ok: 'ungeprueft' };
+  }
+  const s = r.data;
+  if (!['ACTIVE', 'APPROVED'].includes(s.status)) return { ok: false, grund: `status ${s.status}` };
+  if (process.env.PAYPAL_PLAN_ID && s.plan_id !== process.env.PAYPAL_PLAN_ID) return { ok: false, grund: 'plan' };
+  if (s.custom_id !== d.bestellnummer) return { ok: false, grund: 'custom_id' };
+  return {
+    ok: true,
+    status: s.status,
+    payerEmail: (s.subscriber && s.subscriber.email_address) || '',
+    naechsteZahlung: (s.billing_info && s.billing_info.next_billing_time) || ''
+  };
 }
 
 /* ---------- Meta Conversions API ---------- */
@@ -139,11 +88,7 @@ async function sendeCapi({ token, pixelId, d, eventId, eventTime, ip, ua }) {
       action_source: 'website',
       event_source_url: d.page_url || undefined,
       user_data: userData,
-      custom_data: {
-        value: PREIS_PRO_KISTE * BEZAHLTE_KISTEN,
-        currency: 'EUR',
-        content_name: d.kiste
-      }
+      custom_data: { value: B.PREIS_PRO_KISTE * B.BEZAHLTE_KISTEN, currency: 'EUR', content_name: d.kiste }
     }]
   };
 
@@ -162,63 +107,46 @@ async function sendeCapi({ token, pixelId, d, eventId, eventTime, ip, ua }) {
 
 /* ---------- Handler ---------- */
 exports.handler = async (event) => {
-  if (event.httpMethod !== 'POST') return json(405, { ok: false, message: 'Methode nicht erlaubt.' });
+  if (event.httpMethod !== 'POST') return B.json(405, { ok: false, message: 'Methode nicht erlaubt.' });
 
-  let body;
-  try {
-    body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : (event.body || '{}'));
-  } catch (e) {
-    return json(400, { ok: false, message: 'Ungültige Anfrage.' });
-  }
+  const body = B.parseBody(event);
+  if (!body) return B.json(400, { ok: false, message: 'Ungültige Anfrage.' });
 
   // Honeypot: Bots bekommen ein "ok", es wird aber nichts weitergeleitet
-  if (str(body.website)) return json(200, { ok: true, bestellnummer: '' });
+  if (B.str(body.website)) return B.json(200, { ok: true, bestellnummer: '' });
 
-  const d = {
-    kiste: str(body.kiste, 40),
-    vorname: str(body.vorname, 80),
-    nachname: str(body.nachname, 80),
-    email: str(body.email, 200).toLowerCase(),
-    telefon: str(body.telefon, 40),
-    strasse: str(body.strasse, 150),
-    plz: str(body.plz, 10),
-    ort: str(body.ort, 100),
-    zahlungsart: str(body.zahlungsart, 20),
-    iban: cleanIban(body.iban).slice(0, 34),
-    lieferhinweis: str(body.lieferhinweis, 500),
-    agb: str(body.agb, 5),
-    utm_source: str(body.utm_source),
-    utm_medium: str(body.utm_medium),
-    utm_campaign: str(body.utm_campaign),
-    utm_content: str(body.utm_content),
-    fbclid: str(body.fbclid, 500),
-    fbclid_ts: str(String(body.fbclid_ts || ''), 20),
-    event_id: str(body.event_id, 64),
-    consent_marketing: body.consent_marketing === true,
-    fbp: str(body.fbp, 200),
-    fbc: str(body.fbc, 600),
-    page_url: str(body.page_url, 1000)
-  };
-
-  const fehler = validiere(d);
+  const d = B.normalisiere(body);
+  const fehler = B.validiere(d);
   if (Object.keys(fehler).length) {
-    return json(422, { ok: false, message: 'Bitte prüf die markierten Felder.', fehler });
+    return B.json(422, { ok: false, message: 'Bitte prüf die markierten Felder.', fehler });
   }
 
   const webhook = process.env.MAKE_WEBHOOK_URL;
   if (!webhook) {
     console.error('MAKE_WEBHOOK_URL fehlt');
-    return json(500, { ok: false, message: 'Die Bestellung konnte gerade nicht gespeichert werden. Bitte ruf uns an: 04847 8094700.' });
+    return B.json(500, { ok: false, message: `Die Bestellung konnte gerade nicht gespeichert werden. Bitte ruf uns an: ${TELEFON}.` });
   }
 
   const jetzt = new Date();
-  const nr = bestellnummer(jetzt);
+  const istPayPal = d.zahlungsart === 'paypal';
   const sepa = d.zahlungsart === 'sepa';
 
-  // Flache Feldnamen für Make → Google Sheets
+  let pp = null;
+  if (istPayPal) {
+    pp = await pruefePayPal(d);
+    if (pp.ok === false) {
+      console.error('PayPal-Abo abgelehnt:', d.bestellnummer, pp.grund);
+      return B.json(422, { ok: false, message: `Dein PayPal-Abo konnte nicht bestätigt werden. Bitte versuch es noch einmal oder ruf uns an: ${TELEFON}.` });
+    }
+  }
+
+  // Bei PayPal steht die Bestellnummer schon im Abo (custom_id), sonst wird sie hier erzeugt
+  const nr = istPayPal ? d.bestellnummer : B.bestellnummer(jetzt);
+
+  // Flache Feldnamen für Make → Google Sheets. Neue Felder nur hinten anhängen.
   const bestellung = {
     bestellnummer: nr,
-    zeitstempel: zeitstempel(jetzt),
+    zeitstempel: B.zeitstempel(jetzt),
     kiste: d.kiste,
     vorname: d.vorname,
     nachname: d.nachname,
@@ -227,19 +155,24 @@ exports.handler = async (event) => {
     strasse: d.strasse,
     plz: d.plz,
     ort: d.ort,
-    zahlungsart: sepa ? 'SEPA-Lastschrift' : 'Rechnung',
-    // Kein eigenes Feld mehr: Kontoinhaber = Besteller, Mandat gilt mit dem Absenden als erteilt
+    zahlungsart: B.ZAHLUNGSART_LABEL[d.zahlungsart],
+    // Kein eigenes Feld: Kontoinhaber = Besteller, Mandat gilt mit dem Absenden als erteilt
     kontoinhaber: sepa ? `${d.vorname} ${d.nachname}` : '',
     iban: sepa ? d.iban : '',
     sepa_mandat: sepa ? 'ja' : '',
     lieferhinweis: d.lieferhinweis,
-    preis_pro_kiste: PREIS_PRO_KISTE,
-    angebot: ANGEBOT,
+    preis_pro_kiste: B.PREIS_PRO_KISTE,
+    angebot: B.ANGEBOT,
     utm_source: d.utm_source,
     utm_medium: d.utm_medium,
     utm_campaign: d.utm_campaign,
     utm_content: d.utm_content,
-    fbclid: d.fbclid
+    fbclid: d.fbclid,
+    // Phase 2: PayPal
+    paypal_subscription_id: istPayPal ? d.paypal_subscription_id : '',
+    paypal_status: istPayPal ? (pp.ok === true ? pp.status : 'UNGEPRUEFT') : '',
+    paypal_payer_email: istPayPal && pp.ok === true ? pp.payerEmail : '',
+    paypal_naechste_zahlung: istPayPal && pp.ok === true ? pp.naechsteZahlung : ''
   };
 
   try {
@@ -253,7 +186,10 @@ exports.handler = async (event) => {
   } catch (err) {
     // Keine Kundendaten ins Log schreiben
     console.error('Webhook fehlgeschlagen:', nr, err.message);
-    return json(502, { ok: false, message: 'Die Bestellung konnte gerade nicht gespeichert werden. Bitte versuch es gleich noch einmal oder ruf uns an: 04847 8094700.' });
+    const message = istPayPal
+      ? `Dein PayPal-Abo ist angelegt, aber die Bestellung konnte nicht gespeichert werden. Bitte ruf uns kurz an (${TELEFON}) und nenn die Bestellnummer ${nr}.`
+      : `Die Bestellung konnte gerade nicht gespeichert werden. Bitte versuch es gleich noch einmal oder ruf uns an: ${TELEFON}.`;
+    return B.json(502, { ok: false, message, bestellnummer: istPayPal ? nr : undefined });
   }
 
   // Meta CAPI: nur mit Token und nur, wenn der Kunde dem Tracking zugestimmt hat
@@ -277,8 +213,8 @@ exports.handler = async (event) => {
     }
   }
 
-  return json(200, { ok: true, bestellnummer: nr });
+  return B.json(200, { ok: true, bestellnummer: nr });
 };
 
 // Für lokale Tests
-exports._intern = { ibanGueltig, bestellnummer, zeitstempel, normTelefon, validiere };
+exports._intern = { ibanGueltig: B.ibanGueltig, bestellnummer: B.bestellnummer, zeitstempel: B.zeitstempel, normTelefon, validiere: B.validiere };
