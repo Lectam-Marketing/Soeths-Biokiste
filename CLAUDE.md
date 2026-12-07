@@ -7,6 +7,7 @@ Arbeitsanweisung für Claude. Ursprüngliches Briefing (Phase 1) plus Phase 2 un
 - Repo `Lectam-Marketing/Soeths-Biokiste`, Branch `main`. Veröffentlicht wird **ausschließlich per Push auf main** (Marcels Projekt deployt automatisch). Kein `netlify deploy`, kein `netlify link`.
 - Lokal testen nur mit `netlify dev` bzw. node und der lokalen `.env`.
 - Alle Umgebungsvariablen pflegt Marcel in seinem Netlify-Projekt.
+- SEPA-Gläubiger-ID von Söth's: `DE95ZZZ00001310281` (steht im Mandatstext in `index.html`).
 - SEPA: kein Feld „Kontoinhaber“ und keine Mandats-Checkbox mehr. Kontoinhaber = Besteller, das Mandat gilt mit dem Absenden. Im Sheet bleiben die Spalten `kontoinhaber` (Vor- und Nachname) und `sepa_mandat` („ja“).
 - Nach Kistenwahl scrollt die Seite automatisch zum Formular.
 - Cookie-Banner: „Cookies akzeptieren“ als Hauptbutton, „Ablehnen“ dezent grau, aber gleich hoch und lesbar. Nicht weiter abschwächen (TDDDG/DSGVO).
