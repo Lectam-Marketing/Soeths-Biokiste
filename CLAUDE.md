@@ -165,6 +165,7 @@ Die Webhook-URL lautet nach dem Deploy `https://soeths-biokiste.netlify.app/.net
 - Über dem PayPal-Button steht „Mit Klick auf den PayPal-Button bestellst du zahlungspflichtig.“ (Button-Lösung § 312j BGB).
 - `paypal-webhook.js` antwortet bei vorübergehenden Fehlern (PayPal oder Make nicht erreichbar) mit 500, damit PayPal es später erneut sendet. Ungültige Signaturen werden mit 200 verworfen.
 - PLZ-Liste in `liefergebiet.js`. **Leere Liste = Prüfung aus**, sonst könnte niemand bestellen.
+- Liefergebiet seit 07.12.2026 aktiv: 94 PLZ (24796 bis 25927) aus dem Databutler-Export von Söth's. Änderungen nur in `liefergebiet.js`, danach Cache-Version in `index.html`/`danke.html` hochzählen.
 - Webhook-URL: `https://soeths-biokiste.netlify.app/.netlify/functions/paypal-webhook` (nach Umzug auf angebot.soeths-biokiste.de die URL im PayPal-Dashboard anpassen).
 - Sandbox-Plan angelegt am 01.12.2026: `PAYPAL_PLAN_ID = P-0XJ90129X4754690TNMHLIFQ` (Plan-IDs sind nicht geheim). Für live muss mit Live-Zugangsdaten ein eigener Plan angelegt werden.
 - Setup ohne Node.js: `bash scripts/paypal-setup.sh` (liest die `.env`, braucht nur curl).
