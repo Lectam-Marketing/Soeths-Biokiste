@@ -7,10 +7,12 @@
  *   META_PIXEL_ID          optional (Fallback unten)
  *   META_CAPI_TOKEN        optional, wenn leer wird CAPI übersprungen
  *   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_ENV, PAYPAL_PLAN_ID   für Zahlungsart PayPal
+ *   BREVO_API_KEY          Bestellbestätigung an den Kunden (fehlt er, geht die Bestellung trotzdem durch)
  */
 const crypto = require('crypto');
 const B = require('../lib/bestellung');
 const paypal = require('../lib/paypal');
+const { sendeBestaetigung } = require('../lib/bestaetigung');
 
 const META_API_VERSION = 'v23.0'; // TODO: gelegentlich auf aktuelle Graph-API-Version prüfen
 const PIXEL_ID_FALLBACK = '1277588763942941';
@@ -192,26 +194,27 @@ exports.handler = async (event) => {
     return B.json(502, { ok: false, message, bestellnummer: istPayPal ? nr : undefined });
   }
 
+  // Ab hier ist die Bestellung gespeichert. Bestellbestätigung und Meta CAPI laufen parallel;
+  // keins von beiden darf die Bestellung scheitern lassen (Fehler werden nur geloggt).
+  const aufgaben = [sendeBestaetigung(bestellung)];
+
   // Meta CAPI: nur mit Token und nur, wenn der Kunde dem Tracking zugestimmt hat
   const token = process.env.META_CAPI_TOKEN;
   if (token && d.consent_marketing && d.event_id) {
     const headers = event.headers || {};
     const ip = headers['x-nf-client-connection-ip'] || (headers['x-forwarded-for'] || '').split(',')[0].trim();
-    try {
-      await sendeCapi({
-        token,
-        pixelId: process.env.META_PIXEL_ID || PIXEL_ID_FALLBACK,
-        d,
-        eventId: d.event_id,
-        eventTime: Math.floor(jetzt.getTime() / 1000),
-        ip,
-        ua: headers['user-agent']
-      });
-    } catch (err) {
-      // Bestellung ist trotzdem durch, CAPI-Fehler nur loggen
-      console.error('CAPI fehlgeschlagen:', nr, err.message);
-    }
+    aufgaben.push(sendeCapi({
+      token,
+      pixelId: process.env.META_PIXEL_ID || PIXEL_ID_FALLBACK,
+      d,
+      eventId: d.event_id,
+      eventTime: Math.floor(jetzt.getTime() / 1000),
+      ip,
+      ua: headers['user-agent']
+    }).catch((err) => console.error('CAPI fehlgeschlagen:', nr, err.message)));
   }
+
+  await Promise.allSettled(aufgaben);
 
   return B.json(200, { ok: true, bestellnummer: nr });
 };

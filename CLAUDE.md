@@ -42,7 +42,7 @@ Extrem schlanke Bestell-Landingpage für ein Neukunden-Angebot. Traffic fast nur
 - Bilder als WebP, max. ca. 200 KB. Seite muss auf dem Handy in unter 2 Sekunden laden.
 
 ## Umgebungsvariablen (nur im Netlify-Dashboard, nie ins Repo)
-`MAKE_WEBHOOK_URL`, `META_PIXEL_ID` (1277588763942941), `META_CAPI_TOKEN` (optional), PayPal siehe Phase 2. Lokal: `.env` nach Vorlage `.env.example`, `.env` steht in `.gitignore`.
+`MAKE_WEBHOOK_URL`, `META_PIXEL_ID` (1277588763942941), `META_CAPI_TOKEN` (optional), `BREVO_API_KEY` (Bestellbestätigung), PayPal siehe Phase 2. Lokal: `.env` nach Vorlage `.env.example`, `.env` steht in `.gitignore`.
 
 ## Formular
 Pflicht: Kiste, Vorname, Nachname, E-Mail, Telefon, Straße und Hausnummer, PLZ (Liefergebiet), Ort, Zahlungsart, AGB/Datenschutz. Bei SEPA zusätzlich IBAN (Prüfziffer im Browser und serverseitig, 4er-Blöcke). Optional: Lieferhinweis. Honeypot-Feld `website`, Button nach Klick deaktiviert. Nach Erfolg `danke.html`.
@@ -55,6 +55,13 @@ Eigener Cookie-Banner, Entscheidung in localStorage. Meta Pixel erst nach Zustim
 
 ## Texte
 du-Form, keine Gedankenstriche (– oder —) in sichtbaren Texten, nicht gendern, kurz und konkret, offene Inhalte mit `<!-- TODO: -->` markieren. Bestell-Button heißt „Zahlungspflichtig bestellen“ (§ 312j BGB).
+
+## Bestellbestätigung an den Kunden
+- `netlify/lib/bestaetigung.js`, aufgerufen aus `submit.js` nach erfolgreicher Weitergabe an Make (bei PayPal also erst nach geprüftem Abo).
+- Versand über Brevo Transactional Email, Absender `"Söth's Biokiste" <noreply@soeths-biokiste.de>`, Reply-To `kontakt@soeths-biokiste.de`, Key aus `BREVO_API_KEY`.
+- Schlägt der Versand fehl oder fehlt der Key, geht die Bestellung trotzdem durch (nur Log).
+- HTML mit Inline-CSS plus Textversion; Logo als `assets/logo-mail.png` (absolute URL über Netlifys `URL`). Bei SEPA nur die letzten 4 Stellen der IBAN.
+- TODO: Text „So geht es weiter“ von Söth's bestätigen lassen (Liefertage).
 
 ## Nicht Teil dieses Repos
 Make-Szenarien (Bestellung → Google Sheet → Mail an Söth's; PayPal-Ereignisse → Status im Sheet). Das Sheet enthält IBANs.
