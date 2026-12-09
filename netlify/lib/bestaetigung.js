@@ -16,8 +16,8 @@ const TELEFON_LINK = '+4948478094700';
 const AGB = 'https://soeths-biokiste.de/shop/service/agb/';
 const DATENSCHUTZ = 'https://soeths-biokiste.de/shop/service/datenschutz/';
 
-// TODO: Formulierung von Söth's bestätigen lassen, sobald die Liefertage feststehen
-const NAECHSTE_SCHRITTE = 'Wir melden uns in den nächsten Tagen bei dir und sagen dir, an welchem Tag deine erste Kiste kommt. Ab dann bringen wir sie dir jede Woche.';
+// TODO: konkrete Liefertage von Söth's ergänzen. Rest laut AGB/so-gehts von soeths-biokiste.de
+const NAECHSTE_SCHRITTE = 'Wir melden uns in den nächsten Tagen bei dir und sagen dir, an welchem Tag deine erste Kiste kommt. Ab dann bringen wir sie dir jede Woche am gleichen Tag. Bist du nicht zu Hause, stellen wir die Kiste an deinem Wunschplatz ab. Die leere Kiste stellst du am Liefertag einfach vor die Tür, wir nehmen sie wieder mit.';
 
 const GRUEN = '#006000';
 const GRUEN_HELL = '#5ab331';

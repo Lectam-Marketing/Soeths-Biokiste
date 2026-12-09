@@ -44,8 +44,8 @@
               <img class="box__img" src="assets/regionalkiste.webp?v=2" width="640" height="480" alt="Regionalkiste mit saisonalem Bio-Gemüse" loading="lazy" decoding="async">
               <span class="box__body">
                 <span class="box__name">Regionalkiste</span>
-                <!-- TODO: Inhalt und Menge vom Kunden bestätigen lassen -->
-                <span class="box__text">Nur Gemüse der aktuellen Saison, von unserem Bioland-Hof und Partnerhöfen aus der Region.</span>
+                <!-- TODO: Menge bzw. Gewicht von Söth's ergänzen lassen -->
+                <span class="box__text">Nur Gemüse der aktuellen Saison, von unserem Bioland-Hof und Partnerhöfen aus der Region. Zum Beispiel unsere eigenen Kartoffeln, Möhren, Kohl und Salat. Was genau drin ist, bestimmt die Ernte.</span>
                 <span class="box__price"><strong data-preis>30 €</strong> pro Kiste, 6. Kiste gratis</span>
               </span>
               <span class="box__check" aria-hidden="true"></span>
@@ -59,8 +59,8 @@
               <img class="box__img" src="assets/mixkiste.webp?v=2" width="640" height="480" alt="Mixkiste mit Bio-Gemüse und Obst" loading="lazy" decoding="async">
               <span class="box__body">
                 <span class="box__name">Mixkiste</span>
-                <!-- TODO: Inhalt und Menge vom Kunden bestätigen lassen -->
-                <span class="box__text">Regionales Gemüse plus Obst. Äpfel aus der Region, Orangen und Co. aus Südeuropa.</span>
+                <!-- TODO: Menge bzw. Gewicht von Söth's ergänzen lassen -->
+                <span class="box__text">Saisongemüse aus der Region plus frisches Obst. Äpfel und Birnen aus der Region, Orangen und Co. aus Südeuropa.</span>
                 <span class="box__price"><strong data-preis>30 €</strong> pro Kiste, 6. Kiste gratis</span>
               </span>
               <span class="box__check" aria-hidden="true"></span>
@@ -217,14 +217,13 @@
                 <span class="pay-card__radio" aria-hidden="true"></span>
                 <span class="pay-card__text">
                   <span class="pay-card__title">Rechnung</span>
-                  <!-- TODO: Formulierung von Söth's bestätigen lassen -->
                   <span class="pay-card__sub">Du bekommst eine Rechnung zu jeder Lieferung</span>
                 </span>
                 <img class="pay-card__logo pay-card__logo--icon" src="assets/payment/rechnung.svg" width="22" height="22" alt="Rechnung">
               </label>
               <div class="payment__panel" data-payment-panel="rechnung" hidden>
-                <!-- TODO: Zahlungsziel für Rechnung vom Kunden bestätigen -->
-                <p class="field-hint">Du zahlst erst bei jeder Lieferung, nichts im Voraus.</p>
+                <!-- Zahlungsziel 14 Tage laut AGB von soeths-biokiste.de -->
+                <p class="field-hint">Du zahlst nichts im Voraus. Zu jeder Lieferung bekommst du eine Rechnung und überweist innerhalb von 14 Tagen.</p>
               </div>
             </div>
 
@@ -269,18 +268,28 @@
       <div class="faq">
         <details>
           <summary>Wie wird abgerechnet?</summary>
-          <!-- TODO: Antwort vom Kunden bestätigen -->
-          <p>Du zahlst pro Lieferung, nicht im Voraus. Jede Kiste kostet <span data-preis>30 €</span> und wird bei Lieferung abgebucht oder in Rechnung gestellt. Die 6. Kiste kostet dich nichts.</p>
+          <!-- Quelle: AGB soeths-biokiste.de (Zahlungsziel 14 Tage) -->
+          <p>Du zahlst pro Lieferung, nichts im Voraus. Jede Kiste kostet <span data-preis>30 €</span>. Mit PayPal zahlst du wöchentlich, insgesamt 5 Mal. Bei SEPA buchen wir jede Kiste nach der Lieferung ab, bei Rechnung überweist du innerhalb von 14 Tagen. Die 6. Kiste kostet dich nichts.</p>
         </details>
         <details>
           <summary>Wann kommt die erste Kiste?</summary>
-          <!-- TODO: Platzhalter, Antwort vom Kunden (Liefertage, Vorlauf) -->
-          <p>Wir melden uns nach deiner Bestellung bei dir und sagen dir, an welchem Tag deine erste Kiste kommt.</p>
+          <!-- Quelle: AGB soeths-biokiste.de (fester Wochentag, Bestellschluss 2 Tage vorher). TODO: konkrete Liefertage von Söth's ergänzen -->
+          <p>Wir liefern einmal pro Woche, immer am gleichen Wochentag. Welcher Tag das ist, hängt von deinem Wohnort ab. Nach deiner Bestellung melden wir uns bei dir und sagen dir, wann deine erste Kiste kommt.</p>
+        </details>
+        <details>
+          <summary>Was ist, wenn ich nicht zu Hause bin?</summary>
+          <!-- Quelle: soeths-biokiste.de/so-gehts und AGB -->
+          <p>Kein Problem. Schreib uns beim Bestellen unter „Hinweis zur Lieferung“, wo wir die Kiste abstellen dürfen, zum Beispiel an der Garage oder im Carport. Im Winter am besten an einem frostfreien Platz.</p>
+        </details>
+        <details>
+          <summary>Was mache ich mit der leeren Kiste?</summary>
+          <!-- Quelle: AGB soeths-biokiste.de (Pfandkiste) -->
+          <p>Stell die leere Kiste am Liefertag einfach vor die Tür. Wir nehmen sie bei der nächsten Lieferung wieder mit.</p>
         </details>
         <details>
           <summary>Was passiert nach der 6. Kiste?</summary>
-          <!-- TODO: Platzhalter, Antwort vom Kunden (endet automatisch oder läuft weiter?) -->
-          <p>Antwort folgt.</p>
+          <!-- TODO: Von Söth's bestätigen lassen. Annahme: Angebot endet, keine automatische Verlängerung (passt zum PayPal-Abo, das nach 5 Zahlungen endet) -->
+          <p>Dann endet dein Angebot, es verlängert sich nichts automatisch. Wenn du weiter Biokisten bekommen möchtest, sag uns einfach Bescheid. Wir melden uns vorher bei dir.</p>
         </details>
       </div>
     </div>
